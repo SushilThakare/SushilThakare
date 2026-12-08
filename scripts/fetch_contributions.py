@@ -103,13 +103,28 @@ def parse_contributions(html: str) -> dict:
         if len(weeks) >= 53:
             break
 
-    result = {
-        "generated": datetime.now(timezone.utc).isoformat(),
+    payload_core = {
         "username": USERNAME,
         "total": total,
         "current_streak": current_streak,
         "longest_streak": longest_streak,
         "weeks": weeks,
+    }
+
+    # Avoid dirtying data/contributions.json with only a new timestamp when data is unchanged
+    if OUTPUT.exists():
+        try:
+            existing = json.loads(OUTPUT.read_text())
+            existing_core = {k: existing.get(k) for k in payload_core}
+            if existing_core == payload_core:
+                print(f"ℹ️  No contribution changes; keeping existing {OUTPUT}")
+                return existing
+        except (json.JSONDecodeError, OSError):
+            pass
+
+    result = {
+        "generated": datetime.now(timezone.utc).isoformat(),
+        **payload_core,
     }
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
